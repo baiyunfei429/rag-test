@@ -1,6 +1,6 @@
 import "dotenv/config";
 import "cheerio";
-import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
+import { LatexTextSplitter, MarkdownTextSplitter, RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { Document } from "@langchain/core/documents";
 import { getEncoding } from "js-tiktoken";
 
@@ -28,19 +28,30 @@ const logDocument = new Document({
 });
 // 按照换行符分割后下面的文本超过 chunk size，就会尝试按照句号逗号分割，然后加上 overlap：
 
+// const logTextSplitter = new RecursiveCharacterTextSplitter({
+//   chunkSize: 150,
+//   chunkOverlap: 20,
+//   separators: ['\n', '。', '，'] // 可以指定多个分隔符,当 “\n” 分割后还是大，就会用 “。” 还是不行再尝试用 “，”,这样就明显好很多
+// });
+
+const enc = getEncoding("cl100k_base");
+
 const logTextSplitter = new RecursiveCharacterTextSplitter({
   chunkSize: 150,
   chunkOverlap: 20,
-  separators: ['\n', '。', '，'] // 可以指定多个分隔符,当 “\n” 分割后还是大，就会用 “。” 还是不行再尝试用 “，”,这样就明显好很多
+  separators: ['\n', '。', '，'],
+  lengthFunction: (text) => enc.encode(text).length, // 现在就是按照现在的 token 数量作为分割依据了.这样就完全不需要用 TokenTextSplitter。
 });
-
 const splitDocuments = await logTextSplitter.splitDocuments([logDocument]);
 
 // console.log(splitDocuments);
 
-const enc = getEncoding("cl100k_base");
 splitDocuments.forEach(document => {
   console.log(document);
   console.log('charater length:', document.pageContent.length);
   console.log('token length:', enc.encode(document.pageContent).length);
 });
+// 其实看到这里你应该也有答案了，基本就用 RecursiveCharacterTextSplitter 就行。
+// 另外两个都有很明显的缺点：CharacterTextSplitter 功能 RecursiveCharacterTextSplitter 里都有
+// TokenTextSplitter 严格按照 token，会破坏文档语义，不如 RecursiveCharacterTextSplitter 重写 lengthFunction
+// 另外两个(MarkdownTextSplitter 和 LatexTextSplitter)则是 RecursiveCharacterTextSplitter 的子功能。
